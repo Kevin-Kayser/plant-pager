@@ -1,0 +1,5 @@
+firmware/src/config.h
+firmware/.pio/
+functions/bin/
+functions/obj/
+functions/local.settings.json
