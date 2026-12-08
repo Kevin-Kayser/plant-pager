@@ -190,18 +190,36 @@ void drawHeader(const char* title) {
   D.setTextColor(WHITE, BLACK);
 }
 
+// Splits text into lines of at most `width` letters, at a space where possible.
+std::vector<String> wrapText(String text, int width) {
+  std::vector<String> lines;
+  while ((int)text.length() > width) {
+    int cut = text.lastIndexOf(' ', width);
+    if (cut <= 0) cut = width;        // one very long word: cut it anywhere
+    lines.push_back(text.substring(0, cut));
+    text = text.substring(cut);
+    text.trim();
+  }
+  lines.push_back(text);
+  return lines;
+}
+
 void drawChat() {
   drawHeader("Chat");
   const int lineH = 11, top = 18, bottom = D.height() - 16;
   int maxLines = (bottom - top) / lineH;
-  int start = max(0, (int)chat.size() - maxLines);
-  int y = top;
-  for (int i = start; i < (int)chat.size(); i++) {
-    D.setCursor(2, y);
-    D.setTextColor(chat[i].mine ? CYAN : YELLOW); D.print(chat[i].who + ": ");
-    D.setTextColor(WHITE);
-    D.print(chat[i].text.substring(0, 36));   // one line each; keeps it simple
-    y += lineH;
+  // Fill the screen from the bottom up, newest message first.
+  int line = maxLines;
+  for (int i = (int)chat.size() - 1; i >= 0 && line > 0; i--) {
+    String who = chat[i].who + ":";
+    std::vector<String> lines = wrapText(who + " " + chat[i].text, 39);
+    for (int n = (int)lines.size() - 1; n >= 0 && line > 0; n--) {
+      line--;
+      D.setCursor(2, top + line * lineH); D.setTextColor(WHITE); D.print(lines[n]);
+      if (n > 0) continue;
+      D.setCursor(2, top + line * lineH); D.setTextColor(chat[i].mine ? CYAN : YELLOW, BLACK);
+      D.print(lines[0].substring(0, who.length()));   // the name again, in color
+    }
   }
   D.drawFastHLine(0, D.height() - 15, D.width(), DARKGREY);
   D.setCursor(2, D.height() - 11); D.setTextColor(GREEN);
