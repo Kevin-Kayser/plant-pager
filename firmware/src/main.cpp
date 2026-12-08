@@ -104,13 +104,16 @@ Keys newKeys() {
 }
 
 // ---------- Text entry (blocking, used at setup) ----------
+// Names end up in a web address, so leave out symbols like / ? # that would break it.
+bool allowedInName(char c) { return isalnum(c) || c == ' ' || c == '-' || c == '.' || c == '\''; }
+
 String prompt(const String& label) {
   String value;
   bool redraw = true;
   while (true) {
     Keys keys = newKeys();
     if (keys.any) {
-      for (char c : keys.text) if (value.length() < 20) value += c;
+      for (char c : keys.text) if (value.length() < 20 && allowedInName(c)) value += c;
       if (keys.del && value.length()) value.remove(value.length() - 1);
       if (keys.enter && value.length()) return value;
       redraw = true;
