@@ -85,6 +85,20 @@ public class PagerStore
         return results.Count > take ? results.Skip(results.Count - take).ToList() : results;
     }
 
+    /// <summary>Deletes everything sent before the cutoff and returns how many messages that was.</summary>
+    public async Task<int> DeleteMessagesBeforeAsync(DateTimeOffset cutoff)
+    {
+        await EnsureTablesAsync();
+        var filter = TableClient.CreateQueryFilter($"PartitionKey eq {MsgPk} and RowKey lt {Rk(IdFor(cutoff))}");
+        var deleted = 0;
+        await foreach (var e in _messages.QueryAsync<TableEntity>(filter, select: ["PartitionKey", "RowKey"]))
+        {
+            await _messages.DeleteEntityAsync(e.PartitionKey, e.RowKey);
+            deleted++;
+        }
+        return deleted;
+    }
+
     public async Task<PersonStatus> SetStatusAsync(string name, string city, string status)
     {
         await EnsureTablesAsync();

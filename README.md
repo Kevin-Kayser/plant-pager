@@ -118,4 +118,4 @@ Text scrambled or mirrored? Your panel starts in a different corner; see the not
 - Add a fifth status to `STATUSES[]`.
 - Make `GetTicker` return real numbers.
 - Use the ADV's IMU: shake to send "ok!".
-- Add a timer function that deletes messages older than 30 days.
+- Change how long messages are kept in `MessageCleanup.cs`.
