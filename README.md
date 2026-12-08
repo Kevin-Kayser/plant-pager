@@ -77,12 +77,40 @@ Supabase says a few requests a day *usually* prevents pausing but doesn't guaran
 ## Firmware (firmware/)
 
 1. Copy `firmware/src/config.example.h` to `config.h`: Wi-Fi, Function App URL, host key.
-2. For the first bench test leave `PAGER_TLS_INSECURE` on. Before gifting, paste the root CA into `ROOT_CA`
-   and comment out `PAGER_TLS_INSECURE`.
-3. `cd firmware && pio run -t upload`
-4. First boot asks for name and city (saved in flash). Hold **G0** while powering on to reset them.
+2. `cd firmware && pio run -t upload`
+3. First boot asks for name and city (saved in flash). To change them later, press **G0** when the
+   startup screen offers it.
 
 Keys: **Tab** switches screens · **Enter** sends · **1–4** set status on the board.
+
+### Optional: LED ticker
+
+Plug a 16x16 WS2812B panel (the common serpentine kind) into the Grove port, and new messages scroll across it.
+No panel? Skip this; the ticker is off by default and the LED pin isn't used.
+
+| Panel wire | Connect to |
+|---|---|
+| DIN (the input end, not DOUT) | Grove **white** (G1) |
+| GND | Grove **black** |
+| 5V | Grove **red**, or a separate 5V supply (see below) |
+
+Press **Tab** until you reach Settings, then **1** turns the ticker on or off and **-** / **+** change the brightness.
+A new message scrolls 3 times in the sender's color, then keeps scrolling slowly and dimly.
+
+**Power:**
+
+- Connect or disconnect the panel only with everything switched off.
+- 256 LEDs draw roughly 0.15–0.25 A even when dark, and full white at full brightness would need about 15 A.
+  So brightness starts at 16 (out of 255), stops at 64, and the code limits the panel to an estimated 500 mA.
+- M5Stack doesn't publish a current limit for the Grove port, so a separate 5V supply (2 A or more) is the safe choice,
+  and the only good one for leaving it on. Connect its 5V and GND to the panel, join its GND to Grove black,
+  and leave Grove red **unconnected**.
+- From the Grove port, use it only for short tests at low brightness with USB plugged in. On battery it drains fast.
+  If the pager restarts or the colors flicker, use the separate supply.
+- The pager's data signal is 3.3V and the panel expects 5V. That usually works with a short wire. If it glitches,
+  add a level shifter (74AHCT125). A 330 ohm resistor on DIN and a 1000 µF capacitor across 5V and GND also help.
+
+Text scrambled or mirrored? Your panel starts in a different corner; see the note in `led_ticker.cpp`.
 
 ## "Your first change" ideas
 

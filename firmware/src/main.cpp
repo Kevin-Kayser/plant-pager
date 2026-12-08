@@ -1,11 +1,13 @@
 // Plant Pager — Cardputer client
-// Tab      : switch screen (Chat -> Status board -> Ticker)
+// Tab      : switch screen (Chat -> Status board -> Ticker -> Settings)
 // Enter    : send message (Chat)
 // 1/2/3/4  : set your status (Status board)
-// Hold G0 while powering on: reset name/city
+// 1, - and + : LED ticker on/off and brightness (Settings)
+// G0       : change name/city (only while the startup screen offers it)
 
 #include <M5Cardputer.h>
 #include <WiFi.h>
+#include <WiFiMulti.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
@@ -13,16 +15,20 @@
 #include <algorithm>
 #include <vector>
 #include "config.h"
+#include "led_ticker.h"
 
 // ---------- State ----------
-enum Screen { CHAT, BOARD, TICKER, SCREEN_COUNT };
+enum Screen { CHAT, BOARD, TICKER, SETTINGS, SCREEN_COUNT };
 Screen screen = CHAT;
 
 Preferences prefs;
 String myName, myCity, input;
 int64_t lastId = 0;        // server ids are 64-bit (time-based); ESP32 'long' is only 32-bit
-unsigned long lastPoll = 0;
+unsigned long lastPoll = 0, lastWifiTry = 0;
+unsigned long lastActive = 0;   // last key press or new message
 bool dirty = true;
+bool ledOn = false;        // LED ticker settings, saved in flash
+int ledBrightness = LED_BRIGHTNESS_DEFAULT;
 
 struct Line { String who; String text; bool mine; };
 std::vector<Line> chat;          // most recent last
@@ -30,7 +36,18 @@ const size_t MAX_CHAT = 30;
 
 const char* STATUSES[] = { "Available", "Heads down", "On the floor", "Away" };
 
-auto& D = M5Cardputer.Display;
+auto& D = M5.Display;   // not M5Cardputer.Display: that one isn't set up yet at this point, and crashes
+
+// ---------- Wi-Fi ----------
+WiFiMulti wifi;   // knows every network in config.h and joins the strongest one in range
+
+void connectWifi() {
+  WiFi.disconnect();   // stop any half-finished attempt, or the scan fails
+  bool ok = wifi.run(10000) == WL_CONNECTED;
+  Serial.println(ok ? "Wi-Fi: connected" : "Wi-Fi: not connected");
+  lastWifiTry = millis();
+  dirty = true;
+}
 
 // ---------- HTTP helpers ----------
 // One TLS client reused across requests: the handshake is the slow part on an ESP32.
@@ -38,13 +55,9 @@ WiFiClientSecure tls;
 HTTPClient http;
 
 void setupTls() {
-#ifdef PAGER_TLS_INSECURE
-  tls.setInsecure();               // bench testing only; see config.h
-#else
-  tls.setCACert(ROOT_CA);
-#endif
+  tls.useBuiltinCACertBundle();    // only talk to servers with a valid certificate, like a browser does
   http.setReuse(true);
-  http.setTimeout(6000);
+  http.setTimeout(15000);          // Azure can take several seconds to wake up after a quiet spell
 }
 
 // All API routes live under /api on Azure Functions.
@@ -112,6 +125,19 @@ String prompt(const String& label) {
   }
 }
 
+// Shows who this pager belongs to for 2 seconds. Returns true if G0 was pressed to change it.
+// (Holding G0 while powering on can't be used: that puts the Cardputer in download mode.)
+bool wantsNewName() {
+  D.fillScreen(BLACK);
+  D.setTextColor(WHITE); D.setCursor(4, 20); D.print("Hi " + myName + "!");
+  D.setTextColor(GREEN); D.setCursor(4, 50); D.print("Press G0 to change name");
+  for (unsigned long start = millis(); millis() - start < 2000; delay(10)) {
+    M5Cardputer.update();
+    if (M5Cardputer.BtnA.isPressed()) return true;
+  }
+  return false;
+}
+
 // ---------- Network actions ----------
 void sendMessage(const String& text) {
   JsonDocument doc;
@@ -131,6 +157,7 @@ void setStatus(const char* status) {
 }
 
 void pollMessages() {
+  static bool firstPoll = true;
   String out;
   if (httpJson("GET", "/messages?since=" + idToString(lastId), "", out) != 200) return;
   JsonDocument doc;
@@ -140,13 +167,16 @@ void pollMessages() {
     int64_t id = m["id"].as<int64_t>();
     String from = m["from"].as<String>();
     bool mine = from.equalsIgnoreCase(myName);
-    // On first poll, skip the beep for history.
-    if (!mine && lastId != 0) fromOthers = true;
-    chat.push_back({from, m["text"].as<String>(), mine});
+    String text = m["text"].as<String>();
+    // The first poll returns history: no beep or LED ticker for that.
+    if (!mine && !firstPoll) { fromOthers = true; ledTickerMessage(from, text); }
+    chat.push_back({from, text, mine});
     if (chat.size() > MAX_CHAT) chat.erase(chat.begin());
     if (id > lastId) lastId = id;
+    lastActive = millis();
     dirty = true;
   }
+  firstPoll = false;
   if (fromOthers) { beep(2800, 40); delay(60); beep(3400, 40); }
 }
 
@@ -213,38 +243,58 @@ void drawTicker() {
   D.setTextSize(1);
 }
 
+void drawSettings() {
+  drawHeader("Settings");
+  D.setCursor(4, 26); D.printf("1    LED ticker: %s", ledOn ? "on" : "off");
+  D.setCursor(4, 42); D.printf("- +  LED brightness: %d", ledBrightness);
+}
+
 void draw() {
   D.startWrite();
   D.fillScreen(BLACK);
   if (screen == CHAT) drawChat();
   else if (screen == BOARD) drawBoard();
-  else drawTicker();
+  else if (screen == TICKER) drawTicker();
+  else drawSettings();
   D.endWrite();
   dirty = false;
 }
 
+// ---------- Settings ----------
+void changeSetting(char key) {
+  if (key == '1') ledOn = !ledOn;
+  else if (key == '-' || key == '_') ledBrightness = max(ledBrightness - 4, LED_BRIGHTNESS_MIN);
+  else if (key == '=' || key == '+') ledBrightness = min(ledBrightness + 4, LED_BRIGHTNESS_MAX);
+  else return;
+  prefs.putBool("ledOn", ledOn);
+  prefs.putInt("ledBright", ledBrightness);
+  ledTickerSet(ledOn, ledBrightness);
+}
+
 // ---------- Setup / loop ----------
 void setup() {
+  Serial.begin(115200);
   auto cfg = M5.config();
-  M5Cardputer.begin(cfg, true);   // true = enable keyboard
-  D.setRotation(1);
+  M5Cardputer.begin(cfg, true);   // true = enable keyboard; the screen is already landscape
   D.setFont(&fonts::Font0);
   D.setTextSize(1);
   M5Cardputer.Speaker.setVolume(120);
 
   prefs.begin("pager", false);
-  M5Cardputer.update();
-  if (M5Cardputer.BtnA.isPressed()) prefs.clear();   // hold G0 at boot to reset identity
-
   myName = prefs.getString("name", "");
   myCity = prefs.getString("city", "");
+  if (!myName.isEmpty() && wantsNewName()) { prefs.remove("name"); prefs.remove("city"); myName = ""; myCity = ""; }
   if (myName.isEmpty()) { myName = prompt("Your name:"); prefs.putString("name", myName); }
   if (myCity.isEmpty()) { myCity = prompt("Your city:"); prefs.putString("city", myCity); }
 
-  D.fillScreen(BLACK); D.setCursor(4, 20); D.print("Connecting to " WIFI_SSID "...");
+  ledOn = prefs.getBool("ledOn", false);
+  ledBrightness = prefs.getInt("ledBright", LED_BRIGHTNESS_DEFAULT);
+  ledTickerSet(ledOn, ledBrightness);
+
+  D.fillScreen(BLACK); D.setCursor(4, 20); D.print("Connecting to Wi-Fi...");
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) delay(250);
+  for (auto& n : WIFI_NETWORKS) wifi.addAP(n.name, n.password);
+  connectWifi();
   setupTls();
 
   setStatus("Available");
@@ -257,6 +307,7 @@ void loop() {
   Keys keys = newKeys();
 
   if (keys.any) {
+    lastActive = millis();
     if (keys.tab) {
       screen = (Screen)((screen + 1) % SCREEN_COUNT);
     } else if (screen == CHAT) {
@@ -267,14 +318,18 @@ void loop() {
       for (char c : keys.text) {
         if (c >= '1' && c <= '4') { setStatus(STATUSES[c - '1']); beep(); }
       }
+    } else if (screen == SETTINGS) {
+      for (char c : keys.text) changeSetting(c);
     }
     dirty = true;
   }
 
-  // Only the chat screen polls continuously; board/ticker refresh on key press or every poll.
-  if (millis() - lastPoll > POLL_MS) {
+  // Every screen checks for messages; board/ticker also refresh on key press and on every check.
+  unsigned long pollMs = millis() - lastActive < 120000 ? POLL_ACTIVE_MS : POLL_IDLE_MS;
+  if (millis() - lastPoll > pollMs) {
     lastPoll = millis();
-    if (WiFi.status() != WL_CONNECTED) WiFi.reconnect();
+    // Searching for Wi-Fi freezes the keyboard for a few seconds, so wait at least 30 seconds between tries.
+    if (WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > 30000) connectWifi();
     pollMessages();
     if (screen != CHAT) dirty = true;
   }
