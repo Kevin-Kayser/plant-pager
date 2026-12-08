@@ -3,3 +3,5 @@ firmware/.pio/
 functions/bin/
 functions/obj/
 functions/local.settings.json
+bridge/bin/
+bridge/obj/
