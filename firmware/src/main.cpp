@@ -1,6 +1,7 @@
 // Plant Pager — Cardputer client
 // Tab      : switch screen (Chat -> Status board -> Ticker -> Settings)
 // Enter    : send message (Chat)
+// Shake    : send "ok!" (Chat)
 // 1/2/3/4  : set your status (Status board)
 // 1, - and + : LED ticker on/off and brightness (Settings)
 // G0       : change name/city (only while the startup screen offers it)
@@ -180,6 +181,26 @@ void pollMessages() {
   if (fromOthers) { beep(2800, 40); delay(60); beep(3400, 40); }
 }
 
+// ---------- Shake ----------
+const char* SHAKE_TEXT = "ok!";
+const float SHAKE_FORCE = 2.2;   // in g; lying still is 1.0. Higher = needs a harder shake.
+
+// True after three hard jolts within a second, so one bump on the desk doesn't count.
+bool wasShaken() {
+  static unsigned long firstJolt = 0, lastJolt = 0, lastShake = 0;
+  static int jolts = 0;
+  float x, y, z;
+  unsigned long now = millis();
+  if (now - lastShake < 5000 || !M5.Imu.getAccel(&x, &y, &z)) return false;   // one shake per 5 seconds
+  if (sqrtf(x * x + y * y + z * z) < SHAKE_FORCE || now - lastJolt < 80) return false;
+  if (now - firstJolt > 1000) { firstJolt = now; jolts = 0; }
+  lastJolt = now;
+  if (++jolts < 3) return false;
+  jolts = 0;
+  lastShake = now;
+  return true;
+}
+
 // ---------- Drawing ----------
 void drawHeader(const char* title) {
   D.fillRect(0, 0, D.width(), 14, DARKGREEN);
@@ -322,6 +343,13 @@ void loop() {
       for (char c : keys.text) changeSetting(c);
     }
     dirty = true;
+  }
+
+  if (screen == CHAT && wasShaken()) {
+    beep();
+    sendMessage(SHAKE_TEXT);
+    lastActive = millis();
+    lastPoll = 0;
   }
 
   // Every screen checks for messages; board/ticker also refresh on key press and on every check.

@@ -81,7 +81,7 @@ Supabase says a few requests a day *usually* prevents pausing but doesn't guaran
 3. First boot asks for name and city (saved in flash). To change them later, press **G0** when the
    startup screen offers it.
 
-Keys: **Tab** switches screens · **Enter** sends · **1–4** set status on the board.
+Keys: **Tab** switches screens · **Enter** sends · **shake** sends "ok!" (from Chat) · **1–4** set status on the board.
 
 ### Optional: LED ticker
 
@@ -117,5 +117,5 @@ Text scrambled or mirrored? Your panel starts in a different corner; see the not
 - Change the new-message beep in `pollMessages()`.
 - Add a fifth status to `STATUSES[]`.
 - Make `GetTicker` return real numbers.
-- Use the ADV's IMU: shake to send "ok!".
+- Change what a shake sends (`SHAKE_TEXT`).
 - Add a timer function that deletes messages older than 30 days.
