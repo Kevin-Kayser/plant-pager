@@ -3,6 +3,7 @@
 // Enter    : send message (Chat)
 // 1/2/3/4  : set your status (Status board)
 // 1, - and + : LED ticker on/off and brightness (Settings)
+// 2        : Bluetooth on/off (Settings)
 // G0       : change name/city (only while the startup screen offers it)
 
 #include <M5Cardputer.h>
@@ -16,6 +17,7 @@
 #include <vector>
 #include "config.h"
 #include "led_ticker.h"
+#include "ble_link.h"
 
 // ---------- State ----------
 enum Screen { CHAT, BOARD, TICKER, SETTINGS, SCREEN_COUNT };
@@ -29,6 +31,7 @@ unsigned long lastActive = 0;   // last key press or new message
 bool dirty = true;
 bool ledOn = false;        // LED ticker settings, saved in flash
 int ledBrightness = LED_BRIGHTNESS_DEFAULT;
+bool bleOn = false;        // Bluetooth setting, saved in flash
 
 struct Line { String who; String text; bool mine; };
 std::vector<Line> chat;          // most recent last
@@ -62,6 +65,7 @@ void setupTls() {
 
 // All API routes live under /api on Azure Functions.
 int httpJson(const char* method, const String& path, const String& body, String& out) {
+  if (bleConnected()) return bleRequest(method, path, body, out);   // the app passes it on
   if (WiFi.status() != WL_CONNECTED) return -1;
   if (!http.begin(tls, String(PAGER_SERVER) + "/api" + path)) return -2;
   http.addHeader("x-functions-key", PAGER_KEY);
@@ -185,7 +189,7 @@ void drawHeader(const char* title) {
   D.fillRect(0, 0, D.width(), 14, DARKGREEN);
   D.setTextColor(WHITE, DARKGREEN);
   D.setCursor(4, 3); D.print(title);
-  String right = myName + "@" + myCity + (WiFi.status() == WL_CONNECTED ? "" : " (no wifi)");
+  String right = myName + "@" + myCity + (bleConnected() ? " (BT)" : WiFi.status() == WL_CONNECTED ? "" : " (no wifi)");
   D.setCursor(D.width() - D.textWidth(right) - 4, 3); D.print(right);
   D.setTextColor(WHITE, BLACK);
 }
@@ -247,6 +251,8 @@ void drawSettings() {
   drawHeader("Settings");
   D.setCursor(4, 26); D.printf("1    LED ticker: %s", ledOn ? "on" : "off");
   D.setCursor(4, 42); D.printf("- +  LED brightness: %d", ledBrightness);
+  D.setCursor(4, 58); D.printf("2    Bluetooth: %s", !bleOn ? "off" : bleConnected() ? "connected" : "on");
+  if (bleOn) { D.setCursor(4, 74); D.printf("     Pairing code: %06lu", (unsigned long)blePairingCode()); }
 }
 
 void draw() {
@@ -262,6 +268,12 @@ void draw() {
 
 // ---------- Settings ----------
 void changeSetting(char key) {
+  if (key == '2') {
+    bleOn = !bleOn;
+    prefs.putBool("bleOn", bleOn);
+    if (bleOn) bleStart(myName); else bleStop();
+    return;
+  }
   if (key == '1') ledOn = !ledOn;
   else if (key == '-' || key == '_') ledBrightness = max(ledBrightness - 4, LED_BRIGHTNESS_MIN);
   else if (key == '=' || key == '+') ledBrightness = min(ledBrightness + 4, LED_BRIGHTNESS_MAX);
@@ -290,6 +302,8 @@ void setup() {
   ledOn = prefs.getBool("ledOn", false);
   ledBrightness = prefs.getInt("ledBright", LED_BRIGHTNESS_DEFAULT);
   ledTickerSet(ledOn, ledBrightness);
+  bleOn = prefs.getBool("bleOn", false);
+  if (bleOn) bleStart(myName);
 
   D.fillScreen(BLACK); D.setCursor(4, 20); D.print("Connecting to Wi-Fi...");
   WiFi.mode(WIFI_STA);
@@ -329,7 +343,7 @@ void loop() {
   if (millis() - lastPoll > pollMs) {
     lastPoll = millis();
     // Searching for Wi-Fi freezes the keyboard for a few seconds, so wait at least 30 seconds between tries.
-    if (WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > 30000) connectWifi();
+    if (!bleConnected() && WiFi.status() != WL_CONNECTED && millis() - lastWifiTry > 30000) connectWifi();
     pollMessages();
     if (screen != CHAT) dirty = true;
   }
