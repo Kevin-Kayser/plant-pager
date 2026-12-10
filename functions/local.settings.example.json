@@ -4,11 +4,6 @@
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
 
-    "PagerTables": "UseDevelopmentStorage=true",
-
-    "Supabase__Projects__0__Name": "",
-    "Supabase__Projects__0__Url": "",
-    "Supabase__Projects__0__ApiKey": "",
-    "Supabase__Projects__0__Table": "keepalive"
+    "PagerTables": "UseDevelopmentStorage=true"
   }
 }
