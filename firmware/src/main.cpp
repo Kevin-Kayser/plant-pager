@@ -66,7 +66,7 @@ void setupTls() {
 
 // All API routes live under /api on Azure Functions.
 int httpJson(const char* method, const String& path, const String& body, String& out) {
-  if (bleConnected()) return bleRequest(method, path, body, out);   // the app passes it on
+  if (bleConnected()) return bleRequest(method, path, body, out);   // the web portal passes it on
   if (WiFi.status() != WL_CONNECTED) return -1;
   if (!http.begin(tls, String(PAGER_SERVER) + "/api" + path)) return -2;
   http.addHeader("x-functions-key", PAGER_KEY);

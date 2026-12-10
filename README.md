@@ -74,6 +74,15 @@ free-plan Supabase project, so they don't auto-pause for inactivity. It's a no-o
 
 Supabase says a few requests a day *usually* prevents pausing but doesn't guarantee it — check the logs occasionally.
 
+### Web portal
+
+Open `https://<app>.azurewebsites.net/api/portal` in any browser to chat, see the status board
+and set your status without a pager. The first time, it asks for your name, city and the server key.
+The key stays in that browser only (use **Sign out** on a shared computer).
+
+The whole page is one file, `functions/wwwroot/portal.html` (plain HTML and JavaScript, no build step),
+so it is an easy place to try changes: run the backend locally and open `http://localhost:7071/api/portal`.
+
 ## Firmware (firmware/)
 
 1. Copy `firmware/src/config.example.h` to `config.h`: Wi-Fi, Function App URL, host key.
@@ -114,29 +123,20 @@ Text scrambled or mirrored? Your panel starts in a different corner; see the not
 
 ### Optional: Bluetooth
 
-For places where the pager can't use the Wi-Fi, like a guest network with a sign-in page. The Pager Bridge app
-(`bridge/`) on an Android 12+ phone or a Windows PC passes messages between the pager and the server.
+For places where the pager can't use the Wi-Fi, like a guest network with a sign-in page. The web portal,
+open in Chrome or Edge on a Windows PC, Mac or Android phone, passes messages between the pager and the server.
 
 ```
-[Cardputer] --Bluetooth--> [Pager Bridge app] --HTTPS--> [Azure Functions]
+[Cardputer] --Bluetooth--> [web portal in Chrome or Edge] --HTTPS--> [Azure Functions]
 ```
-
-**Build the app** (needs the .NET 11 SDK and the MAUI workloads: `dotnet workload install maui-android maui-windows`):
-
-```bash
-cd bridge
-dotnet build -t:Run -f net11.0-windows10.0.19041.0    # on this PC
-dotnet build -t:Run -f net11.0-android                # on a phone plugged in with USB debugging on
-```
-
-**Use it:**
 
 1. On the pager, press **Tab** until you reach Settings, then **2** to turn on Bluetooth. Note the pairing code.
 2. On Windows, pair first: Settings → Bluetooth → Add device → your pager, and type the code. Android asks by itself.
-3. In the app, fill in the server address and key, press **Find pagers** and connect. The pager shows "(BT)" at the top.
+3. Open the web portal, press **Connect my pager** and pick it from the list. The pager shows "(BT)" at the top.
 
-While the app is connected, the pager uses it instead of Wi-Fi. Keep the app open; it stops when the phone locks.
-Only phones and PCs paired with the code can connect, and the code changes each time Bluetooth starts.
+While the page is connected, the pager uses it instead of Wi-Fi. Keep the page open; a phone stops it when it locks.
+Only computers and phones paired with the code can connect, and the code changes each time Bluetooth starts.
+The Bluetooth part of the page is `functions/wwwroot/bluetooth.js`.
 
 ## "Your first change" ideas
 
