@@ -16,8 +16,4 @@ var tablesConnection = builder.Configuration["PagerTables"]
 builder.Services.AddSingleton(new TableServiceClient(tablesConnection));
 builder.Services.AddSingleton<PagerStore>();
 
-// Optional Supabase keep-alive.
-builder.Services.Configure<SupabaseOptions>(builder.Configuration.GetSection("Supabase"));
-builder.Services.AddHttpClient("supabase", c => c.Timeout = TimeSpan.FromSeconds(20));
-
 builder.Build().Run();

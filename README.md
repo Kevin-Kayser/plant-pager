@@ -56,24 +56,6 @@ curl -H "x-functions-key: $KEY" -H "Content-Type: application/json" \
 curl -H "x-functions-key: $KEY" "https://<app>.azurewebsites.net/api/messages?since=0"
 ```
 
-### Optional: Supabase keep-alive
-
-`SupabaseKeepAlive` runs twice a day (00:17 and 12:17 UTC) and does a tiny `SELECT` against each configured
-free-plan Supabase project, so they don't auto-pause for inactivity. It's a no-op until configured.
-
-1. In each Supabase project, create a table, e.g.
-   ```sql
-   create table keepalive (id int primary key);
-   insert into keepalive values (1);
-   alter table keepalive enable row level security;
-   create policy "read keepalive" on keepalive for select using (true);
-   ```
-2. Add app settings (repeat with `__1__`, `__2__` for more projects):
-   `Supabase__Projects__0__Name`, `Supabase__Projects__0__Url` (`https://<ref>.supabase.co`),
-   `Supabase__Projects__0__ApiKey` (anon/publishable key), `Supabase__Projects__0__Table` (`keepalive`).
-
-Supabase says a few requests a day *usually* prevents pausing but doesn't guarantee it — check the logs occasionally.
-
 ## Firmware (firmware/)
 
 1. Copy `firmware/src/config.example.h` to `config.h`: Wi-Fi, Function App URL, host key.
