@@ -92,6 +92,15 @@
       <h2>Ticker</h2>
       <div id="ticker" class="ticker"></div>
     </section>
+    <section style="margin-top: 16px">
+      <h2>Pager over Bluetooth</h2>
+      <p class="muted">When your pager can't use the Wi-Fi, this page can pass its messages along.
+        Turn on Bluetooth in the pager's Settings (press 2) first. Chrome or Edge only.</p>
+      <p id="bleState">Not connected.</p>
+      <button id="bleConnect">Connect my pager</button>
+      <button id="bleStop" class="hidden">Stop</button>
+      <div id="bleLog" class="muted" style="margin-top: 10px; max-height: 160px; overflow-y: auto"></div>
+    </section>
   </div>
 </main>
 
@@ -219,5 +228,6 @@ if (settings) {
   poll();
 }
 </script>
+<script src="portal/bluetooth.js"></script>
 </body>
 </html>

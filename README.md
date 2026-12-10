@@ -123,29 +123,20 @@ Text scrambled or mirrored? Your panel starts in a different corner; see the not
 
 ### Optional: Bluetooth
 
-For places where the pager can't use the Wi-Fi, like a guest network with a sign-in page. The Pager Bridge app
-(`bridge/`) on an Android 12+ phone or a Windows PC passes messages between the pager and the server.
+For places where the pager can't use the Wi-Fi, like a guest network with a sign-in page. The web portal,
+open in Chrome or Edge on a Windows PC, Mac or Android phone, passes messages between the pager and the server.
 
 ```
-[Cardputer] --Bluetooth--> [Pager Bridge app] --HTTPS--> [Azure Functions]
+[Cardputer] --Bluetooth--> [web portal in Chrome or Edge] --HTTPS--> [Azure Functions]
 ```
-
-**Build the app** (needs the .NET 11 SDK and the MAUI workloads: `dotnet workload install maui-android maui-windows`):
-
-```bash
-cd bridge
-dotnet build -t:Run -f net11.0-windows10.0.19041.0    # on this PC
-dotnet build -t:Run -f net11.0-android                # on a phone plugged in with USB debugging on
-```
-
-**Use it:**
 
 1. On the pager, press **Tab** until you reach Settings, then **2** to turn on Bluetooth. Note the pairing code.
 2. On Windows, pair first: Settings → Bluetooth → Add device → your pager, and type the code. Android asks by itself.
-3. In the app, fill in the server address and key, press **Find pagers** and connect. The pager shows "(BT)" at the top.
+3. Open the web portal, press **Connect my pager** and pick it from the list. The pager shows "(BT)" at the top.
 
-While the app is connected, the pager uses it instead of Wi-Fi. Keep the app open; it stops when the phone locks.
-Only phones and PCs paired with the code can connect, and the code changes each time Bluetooth starts.
+While the page is connected, the pager uses it instead of Wi-Fi. Keep the page open; a phone stops it when it locks.
+Only computers and phones paired with the code can connect, and the code changes each time Bluetooth starts.
+The Bluetooth part of the page is `functions/wwwroot/bluetooth.js`.
 
 ## "Your first change" ideas
 

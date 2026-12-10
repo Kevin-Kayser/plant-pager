@@ -9,7 +9,7 @@
 //   app -> pager: {"id":7,"code":200,"body":"[...]"}
 // The app says hello with an empty line once it has paired.
 
-// These must match PagerLink.cs in the app.
+// These must match functions/wwwroot/bluetooth.js (the web portal).
 static const BLEUUID SERVICE_ID("7a1f0001-5b0e-4d0c-9a55-3f2b6c8d1e20");
 static const BLEUUID TO_APP_ID("7a1f0002-5b0e-4d0c-9a55-3f2b6c8d1e20");
 static const BLEUUID FROM_APP_ID("7a1f0003-5b0e-4d0c-9a55-3f2b6c8d1e20");
