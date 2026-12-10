@@ -74,6 +74,15 @@ free-plan Supabase project, so they don't auto-pause for inactivity. It's a no-o
 
 Supabase says a few requests a day *usually* prevents pausing but doesn't guarantee it — check the logs occasionally.
 
+### Web portal
+
+Open `https://<app>.azurewebsites.net/api/portal` in any browser to chat, see the status board
+and set your status without a pager. The first time, it asks for your name, city and the server key.
+The key stays in that browser only (use **Sign out** on a shared computer).
+
+The whole page is one file, `functions/wwwroot/portal.html` (plain HTML and JavaScript, no build step),
+so it is an easy place to try changes: run the backend locally and open `http://localhost:7071/api/portal`.
+
 ## Firmware (firmware/)
 
 1. Copy `firmware/src/config.example.h` to `config.h`: Wi-Fi, Function App URL, host key.
