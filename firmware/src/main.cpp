@@ -3,6 +3,7 @@
 // Enter    : send message (Chat)
 // 1/2/3/4  : set your status (Status board)
 // 1, - and + : LED ticker on/off and brightness (Settings)
+// 3        : arcade buttons on/off (Settings)
 // G0       : change name/city (only while the startup screen offers it)
 
 #include <M5Cardputer.h>
@@ -16,6 +17,7 @@
 #include <vector>
 #include "config.h"
 #include "led_ticker.h"
+#include "arcade_buttons.h"
 
 // ---------- State ----------
 enum Screen { CHAT, BOARD, TICKER, SETTINGS, SCREEN_COUNT };
@@ -29,12 +31,15 @@ unsigned long lastActive = 0;   // last key press or new message
 bool dirty = true;
 bool ledOn = false;        // LED ticker settings, saved in flash
 int ledBrightness = LED_BRIGHTNESS_DEFAULT;
+bool buttonsOn = false;    // arcade buttons setting, saved in flash
 
 struct Line { String who; String text; bool mine; };
 std::vector<Line> chat;          // most recent last
 const size_t MAX_CHAT = 30;
 
 const char* STATUSES[] = { "Available", "Heads down", "On the floor", "Away" };
+const int STATUS_COUNT = sizeof(STATUSES) / sizeof(STATUSES[0]);
+int myStatus = 0;                // which one is ours now
 
 auto& D = M5.Display;   // not M5Cardputer.Display: that one isn't set up yet at this point, and crashes
 
@@ -148,9 +153,10 @@ void sendMessage(const String& text) {
   // Our own message comes back on the next poll, so nothing else to do here.
 }
 
-void setStatus(const char* status) {
+void setStatus(int number) {
+  myStatus = number;
   JsonDocument doc;
-  doc["city"] = myCity; doc["status"] = status;
+  doc["city"] = myCity; doc["status"] = STATUSES[number];
   String body, out; serializeJson(doc, body);
   String path = myName; path.replace(" ", "%20");   // names may contain spaces
   httpJson("PUT", "/status/" + path, body, out);
@@ -247,6 +253,7 @@ void drawSettings() {
   drawHeader("Settings");
   D.setCursor(4, 26); D.printf("1    LED ticker: %s", ledOn ? "on" : "off");
   D.setCursor(4, 42); D.printf("- +  LED brightness: %d", ledBrightness);
+  D.setCursor(4, 58); D.printf("3    Arcade buttons: %s", buttonsOn ? "on" : "off");
 }
 
 void draw() {
@@ -262,6 +269,13 @@ void draw() {
 
 // ---------- Settings ----------
 void changeSetting(char key) {
+  if (key == '3') {
+    buttonsOn = !buttonsOn;
+    prefs.putBool("buttonsOn", buttonsOn);
+    if (buttonsOn) prefs.putBool("ledOn", false);   // they share a pin
+    ESP.restart();   // start clean, so the pin has only one job
+  }
+  if (key == '1' && buttonsOn) { beep(400, 150); return; }   // turn the arcade buttons off first
   if (key == '1') ledOn = !ledOn;
   else if (key == '-' || key == '_') ledBrightness = max(ledBrightness - 4, LED_BRIGHTNESS_MIN);
   else if (key == '=' || key == '+') ledBrightness = min(ledBrightness + 4, LED_BRIGHTNESS_MAX);
@@ -287,6 +301,8 @@ void setup() {
   if (myName.isEmpty()) { myName = prompt("Your name:"); prefs.putString("name", myName); }
   if (myCity.isEmpty()) { myCity = prompt("Your city:"); prefs.putString("city", myCity); }
 
+  buttonsOn = prefs.getBool("buttonsOn", false);
+  if (buttonsOn) arcadeButtonsStart();
   ledOn = prefs.getBool("ledOn", false);
   ledBrightness = prefs.getInt("ledBright", LED_BRIGHTNESS_DEFAULT);
   ledTickerSet(ledOn, ledBrightness);
@@ -297,7 +313,7 @@ void setup() {
   connectWifi();
   setupTls();
 
-  setStatus("Available");
+  setStatus(0);   // Available
   pollMessages();
   beep(1800, 80);
   dirty = true;
@@ -316,11 +332,27 @@ void loop() {
       if (keys.enter && input.length()) { sendMessage(input); input = ""; lastPoll = 0; }
     } else if (screen == BOARD) {
       for (char c : keys.text) {
-        if (c >= '1' && c <= '4') { setStatus(STATUSES[c - '1']); beep(); }
+        if (c >= '1' && c <= '4') { setStatus(c - '1'); beep(); }
       }
     } else if (screen == SETTINGS) {
       for (char c : keys.text) changeSetting(c);
     }
+    dirty = true;
+  }
+
+  if (buttonsOn && statusButtonPressed()) {
+    beep();
+    setStatus((myStatus + 1) % STATUS_COUNT);
+    screen = BOARD;   // show the result
+    lastActive = millis();
+    dirty = true;
+  }
+  if (buttonsOn && artButtonPressed()) {
+    beep();
+    sendMessage(randomArt());
+    screen = CHAT;
+    lastActive = millis();
+    lastPoll = 0;
     dirty = true;
   }
 

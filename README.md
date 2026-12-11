@@ -94,6 +94,20 @@ A new message scrolls 3 times in the sender's color, then keeps scrolling slowly
 
 Text scrambled or mirrored? Your panel starts in a different corner; see the note in `led_ticker.cpp`.
 
+### Optional: arcade buttons
+
+Two 30 mm arcade buttons on the Grove port: one changes your status, the other sends random ASCII art to the chat.
+The `hardware` folder has a 3D-printed stand that holds the buttons and the pager (`button-stand-*.stl`).
+
+| Button | One terminal | Other terminal |
+|---|---|---|
+| Change status | Grove **white** (G1) | Grove **black** |
+| ASCII art | Grove **yellow** (G2) | Grove **black** |
+
+Leave Grove red unconnected. Unplug the LED panel first: it uses the same pin, so it's one or the other.
+Then press **Tab** until you reach Settings and press **3**. The pager restarts with the buttons on.
+Add your own pictures to `ART[]` in `arcade_buttons.cpp`.
+
 ## "Your first change" ideas
 
 - Change the new-message beep in `pollMessages()`.
