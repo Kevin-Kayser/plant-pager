@@ -72,7 +72,7 @@ No panel? Skip this; the ticker is off by default and the LED pin isn't used.
 
 | Panel wire | Connect to |
 |---|---|
-| DIN (the input end, not DOUT) | Grove **white** (G1) |
+| DIN (the input end, not DOUT) | Grove **yellow** (G1) |
 | GND | Grove **black** |
 | 5V | Grove **red**, or a separate 5V supply (see below) |
 
@@ -97,12 +97,13 @@ Text scrambled or mirrored? Your panel starts in a different corner; see the not
 ### Optional: arcade buttons
 
 Two 30 mm arcade buttons on the Grove port: one changes your status, the other sends random ASCII art to the chat.
-The `hardware` folder has a 3D-printed stand that holds the buttons and the pager (`button-stand-*.stl`).
+The `hardware` folder has a 3D-printed stand that holds the buttons and the pager: `button-stand-*.stl` prints in one piece,
+or `button-stand-flat/` has flat parts that screw together (see `build.js` for sizes and six M3 x 16 mm screws).
 
 | Button | One terminal | Other terminal |
 |---|---|---|
-| Change status | Grove **white** (G1) | Grove **black** |
-| ASCII art | Grove **yellow** (G2) | Grove **black** |
+| Change status | Grove **yellow** (G1) | Grove **black** |
+| ASCII art | Grove **white** (G2) | Grove **black** |
 
 Leave Grove red unconnected. Unplug the LED panel first: it uses the same pin, so it's one or the other.
 Then press **Tab** until you reach Settings and press **3**. The pager restarts with the buttons on.

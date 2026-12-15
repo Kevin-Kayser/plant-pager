@@ -18,6 +18,7 @@
 #include "config.h"
 #include "led_ticker.h"
 #include "arcade_buttons.h"
+#include "ascii_text.h"
 
 // ---------- State ----------
 enum Screen { CHAT, BOARD, TICKER, SETTINGS, SCREEN_COUNT };
@@ -171,9 +172,9 @@ void pollMessages() {
   bool fromOthers = false;
   for (JsonObject m : doc.as<JsonArray>()) {
     int64_t id = m["id"].as<int64_t>();
-    String from = m["from"].as<String>();
+    String from = toAscii(m["from"].as<String>());   // emoji -> text, see ascii_text.cpp
     bool mine = from.equalsIgnoreCase(myName);
-    String text = m["text"].as<String>();
+    String text = toAscii(m["text"].as<String>());
     // The first poll returns history: no beep or LED ticker for that.
     if (!mine && !firstPoll) { fromOthers = true; ledTickerMessage(from, text); }
     chat.push_back({from, text, mine});
@@ -225,7 +226,7 @@ void drawBoard() {
         String st = s["status"].as<String>();
         D.setTextColor(st == "Available" ? GREEN : st == "Away" ? DARKGREY : ORANGE);
         D.setCursor(2, y);
-        D.printf("%-10s %-10s %s", s["name"].as<const char*>(), s["city"].as<const char*>(), st.c_str());
+        D.printf("%-10s %-10s %s", toAscii(s["name"].as<String>()).c_str(), toAscii(s["city"].as<String>()).c_str(), toAscii(st).c_str());
         y += 11;
       }
     }
@@ -283,6 +284,7 @@ void changeSetting(char key) {
   prefs.putBool("ledOn", ledOn);
   prefs.putInt("ledBright", ledBrightness);
   ledTickerSet(ledOn, ledBrightness);
+  if (key == '1' && ledOn) ledTickerMessage("LED", "test");   // so you can see it works right away
 }
 
 // ---------- Setup / loop ----------
