@@ -66,10 +66,25 @@ static void rocket() {
   note(2600, 150);
 }
 
+// Late-90s dance floor: fast pounding notes that climb, then a whoosh. An original riff, not a cover.
+static void dustStorm() {
+  const int step = 105;                                    // one fast note at about 140 beats per minute
+  const int bars[][8] = {                                  // each bar bounces between a note and the one an octave up
+    {440, 880, 440, 440, 880, 440, 880, 440},
+    {523, 1047, 523, 523, 1047, 523, 1047, 523},
+    {392, 784, 392, 392, 784, 392, 784, 392},
+    {587, 1175, 698, 1397, 784, 1568, 880, 1760},
+  };
+  for (auto& bar : bars)
+    for (int hz : bar) { note(hz, step - 35); delay(35); }   // short gaps make it pound
+  slide(500, 3000, 400);
+}
+
 struct Sound { const char* name; void (*play)(); };
 static const Sound SOUNDS[] = {
   {"ringtone", ringtone}, {"power-up", powerUp}, {"sparkle", sparkle}, {"alert", alert},
   {"hit marker", hitMarker}, {"fanfare", fanfare}, {"rocket", rocket},
+  {"dust storm", dustStorm},
 };
 static const int SOUND_COUNT = sizeof(SOUNDS) / sizeof(SOUNDS[0]);
 
