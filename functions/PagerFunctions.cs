@@ -44,12 +44,13 @@ public class PagerFunctions(PagerStore store, IConfiguration config)
     private static string Simplify(string s) =>
         Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]+", " ").Trim();
 
-    // Anyone on the status board except the sender (every pager sets its status when it starts).
+    // A pager that's online right now, other than the sender. Pagers check in at least once a minute,
+    // so "seen in the last 2 minutes" means switched on and connected. Nobody else online: no sound.
     private async Task<string?> PickSomeoneElseAsync(string from)
     {
-        var others = (await store.GetStatusesAsync())
-            .Where(s => !s.Name.Equals(from, StringComparison.OrdinalIgnoreCase)).ToList();
-        return others.Count == 0 ? null : others[Random.Shared.Next(others.Count)].Name;
+        var others = (await store.GetOnlineNamesAsync(TimeSpan.FromMinutes(2)))
+            .Where(name => !name.Equals(from, StringComparison.OrdinalIgnoreCase)).ToList();
+        return others.Count == 0 ? null : others[Random.Shared.Next(others.Count)];
     }
 
     [Function("GetMessages")]
@@ -58,6 +59,9 @@ public class PagerFunctions(PagerStore store, IConfiguration config)
     {
         long.TryParse(req.Query["since"], out var since);
         var take = int.TryParse(req.Query["take"], out var t) ? Math.Clamp(t, 1, 50) : 20;
+        // Pagers add ?me=<their name> so the server knows they're online (the web portal doesn't).
+        var me = req.Query["me"].ToString().Trim();
+        if (me.Length > 0) await store.MarkSeenAsync(me);
         return new OkObjectResult(await store.GetMessagesSinceAsync(since, take));
     }
 

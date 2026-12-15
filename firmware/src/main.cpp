@@ -92,6 +92,16 @@ String idToString(int64_t v) {
   return String(buf);
 }
 
+// Makes text safe to put in a URL: "Kevin K" -> "Kevin%20K".
+String urlEncode(const String& text) {
+  String out;
+  for (char c : text) {
+    if (isalnum((unsigned char)c) || c == '-' || c == '_' || c == '.') out += c;
+    else { char buf[4]; snprintf(buf, sizeof(buf), "%%%02X", (unsigned char)c); out += buf; }
+  }
+  return out;
+}
+
 void beep(int freq = 2400, int ms = 60) { M5Cardputer.Speaker.tone(freq, ms); }
 
 // ---------- Keyboard ----------
@@ -177,7 +187,9 @@ void setStatus(int number) {
 void pollMessages() {
   static bool firstPoll = true;
   String out;
-  if (httpJson("GET", "/messages?since=" + idToString(lastId), "", out) != 200) return;
+  // "me" tells the server this pager is online, so it can be picked for the secret-phrase sound.
+  String path = "/messages?since=" + idToString(lastId) + "&me=" + urlEncode(myName);
+  if (httpJson("GET", path, "", out) != 200) return;
   JsonDocument doc;
   if (deserializeJson(doc, out)) return;
   bool fromOthers = false, buzzMe = false;

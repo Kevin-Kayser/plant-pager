@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Azure;
 using Azure.Data.Tables;
 
@@ -14,22 +15,27 @@ public record TickerItem(string Label, string Value);
 /// Table Storage layout:
 ///   Messages: PK "msg",    RK = id zero-padded (so string order == numeric order)
 ///   Statuses: PK "status", RK = lower-cased name
+///   Seen:     PK "seen",   RK = lower-cased name (when that pager last checked for messages)
 /// Ids are time-based (unix ms * 1000 + random) so any instance can mint them without coordination.
 /// </summary>
 public class PagerStore
 {
     private const string MsgPk = "msg";
     private const string StatusPk = "status";
+    private const string SeenPk = "seen";
     private const int MaxText = 140;
 
     private readonly TableClient _messages;
     private readonly TableClient _statuses;
+    private readonly TableClient _seen;
+    private readonly ConcurrentDictionary<string, DateTime> _lastSeenWrite = new();
     private bool _created;
 
     public PagerStore(TableServiceClient service)
     {
         _messages = service.GetTableClient("PagerMessages");
         _statuses = service.GetTableClient("PagerStatuses");
+        _seen = service.GetTableClient("PagerSeen");
     }
 
     private async Task EnsureTablesAsync()
@@ -37,6 +43,7 @@ public class PagerStore
         if (_created) return;
         await _messages.CreateIfNotExistsAsync();
         await _statuses.CreateIfNotExistsAsync();
+        await _seen.CreateIfNotExistsAsync();
         _created = true;
     }
 
@@ -100,6 +107,29 @@ public class PagerStore
             deleted++;
         }
         return deleted;
+    }
+
+    /// <summary>Notes that this pager is online. Writes at most once a minute per name, to keep storage calls down.</summary>
+    public async Task MarkSeenAsync(string name)
+    {
+        var key = name.ToLowerInvariant();
+        var now = DateTime.UtcNow;
+        if (_lastSeenWrite.TryGetValue(key, out var last) && now - last < TimeSpan.FromSeconds(50)) return;
+        await EnsureTablesAsync();
+        await _seen.UpsertEntityAsync(new TableEntity(SeenPk, key) { ["Name"] = name, ["Seen"] = now }, TableUpdateMode.Replace);
+        _lastSeenWrite[key] = now;
+    }
+
+    /// <summary>Names of pagers that checked for messages within the given time.</summary>
+    public async Task<List<string>> GetOnlineNamesAsync(TimeSpan within)
+    {
+        await EnsureTablesAsync();
+        var cutoff = DateTimeOffset.UtcNow - within;
+        var filter = TableClient.CreateQueryFilter($"PartitionKey eq {SeenPk} and Seen ge {cutoff}");
+        var names = new List<string>();
+        await foreach (var e in _seen.QueryAsync<TableEntity>(filter))
+            names.Add(e.GetString("Name") ?? e.RowKey);
+        return names;
     }
 
     public async Task<PersonStatus> SetStatusAsync(string name, string city, string status)
