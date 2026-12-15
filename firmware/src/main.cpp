@@ -6,6 +6,7 @@
 // 1, - and + : LED ticker on/off and brightness (Settings)
 // 2        : Bluetooth on/off (Settings)
 // 3        : arcade buttons on/off (Settings)
+// M        : new-message beep on/off (Settings)
 // G0       : change name/city (only while the startup screen offers it)
 
 #include <M5Cardputer.h>
@@ -35,6 +36,7 @@ unsigned long lastPoll = 0, lastWifiTry = 0;
 unsigned long lastActive = 0;   // last key press or new message
 bool dirty = true;
 bool ledOn = false;        // LED ticker settings, saved in flash
+bool messageBeep = true;   // beep when a message arrives (the secret-phrase sound plays either way)
 int ledBrightness = LED_BRIGHTNESS_DEFAULT;
 bool bleOn = false;        // Bluetooth setting, saved in flash
 bool buttonsOn = false;    // arcade buttons setting, saved in flash
@@ -197,7 +199,7 @@ void pollMessages() {
   }
   firstPoll = false;
   if (buzzMe) playRandomSound();
-  else if (fromOthers) { beep(2800, 40); delay(60); beep(3400, 40); }
+  else if (fromOthers && messageBeep) { beep(2800, 40); delay(60); beep(3400, 40); }
 }
 
 // ---------- Shake ----------
@@ -308,6 +310,7 @@ void drawSettings() {
   D.setCursor(4, 58); D.printf("2    Bluetooth: %s", !bleOn ? "off" : bleConnected() ? "connected" : "on");
   if (bleOn) { D.setCursor(4, 74); D.printf("     Pairing code: %06lu", (unsigned long)blePairingCode()); }
   D.setCursor(4, 90); D.printf("3    Arcade buttons: %s", buttonsOn ? "on" : "off");
+  D.setCursor(4, 106); D.printf("M    Message beep: %s", messageBeep ? "on" : "off");
 }
 
 void draw() {
@@ -336,6 +339,11 @@ void changeSetting(char key) {
     ESP.restart();   // start clean, so the pin has only one job
   }
   if (key == '1' && buttonsOn) { beep(400, 150); return; }   // turn the arcade buttons off first
+  if (key == 'm' || key == 'M') {
+    messageBeep = !messageBeep;
+    prefs.putBool("msgBeep", messageBeep);
+    return;
+  }
   if (key == '1') ledOn = !ledOn;
   else if (key == '-' || key == '_') ledBrightness = max(ledBrightness - 4, LED_BRIGHTNESS_MIN);
   else if (key == '=' || key == '+') ledBrightness = min(ledBrightness + 4, LED_BRIGHTNESS_MAX);
@@ -365,6 +373,7 @@ void setup() {
   buttonsOn = prefs.getBool("buttonsOn", false);
   if (buttonsOn) arcadeButtonsStart();
   ledOn = prefs.getBool("ledOn", false);
+  messageBeep = prefs.getBool("msgBeep", true);
   ledBrightness = prefs.getInt("ledBright", LED_BRIGHTNESS_DEFAULT);
   ledTickerSet(ledOn, ledBrightness);
   bleOn = prefs.getBool("bleOn", false);
