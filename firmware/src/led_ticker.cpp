@@ -3,9 +3,10 @@
 #include <FastLED_NeoMatrix.h>
 
 static const int SIZE = 16;
+static const int TEXT_SIZE = 1;       // 1 = 6 pixels per letter, about 2.5 letters on the panel; 2 = twice as big
 static const int LOUD_PASSES = 3;     // a new message scrolls this many times at full brightness...
-static const int LOUD_STEP_MS = 25;   // ...moving one pixel this often
-static const int QUIET_STEP_MS = 90;  // after that it keeps scrolling, slower and dimmer
+static const int LOUD_STEP_MS = 40;   // ...moving one pixel this often
+static const int QUIET_STEP_MS = 120; // after that it keeps scrolling, slower and dimmer
 
 // Everything the LED task needs to know. The main program sends a complete copy through a
 // one-slot queue, so the two tasks never touch the same memory at the same time.
@@ -21,10 +22,11 @@ static Ticker latest;                  // used only by the main program
 static QueueHandle_t mailbox = NULL;   // stays NULL until the ticker is first turned on
 
 static CRGB leds[SIZE * SIZE];
-// Text scrambled or mirrored? Panels start in different corners: try NEO_MATRIX_BOTTOM,
-// NEO_MATRIX_RIGHT or NEO_MATRIX_COLUMNS here.
+// Text scrambled or mirrored? Panels start in different corners: swap LEFT/RIGHT if it's
+// mirrored side to side, TOP/BOTTOM if it's upside down, or try NEO_MATRIX_COLUMNS if it's scrambled.
+// RIGHT is the one that worked on the first panel (Dec 14, 2026).
 static FastLED_NeoMatrix matrix(leds, SIZE, SIZE,
-  NEO_MATRIX_TOP + NEO_MATRIX_LEFT + NEO_MATRIX_ROWS + NEO_MATRIX_ZIGZAG);
+  NEO_MATRIX_TOP + NEO_MATRIX_RIGHT + NEO_MATRIX_ROWS + NEO_MATRIX_ZIGZAG);
 
 // ---------- LED task (core 0) ----------
 static void ledTask(void*) {
@@ -32,7 +34,7 @@ static void ledTask(void*) {
   FastLED.setMaxPowerInVoltsAndMilliamps(5, LED_MAX_MA);
   FastLED.setDither(0);          // dithering flickers at this frame rate
   matrix.setTextWrap(false);
-  matrix.setTextSize(2);         // 12 pixels per letter, fills the panel's height
+  matrix.setTextSize(TEXT_SIZE);
 
   Ticker now;
   uint32_t shownNo = 0;
@@ -57,11 +59,11 @@ static void ledTask(void*) {
     FastLED.setBrightness(loud ? now.brightness : max(now.brightness / 3, 3));
     matrix.fillScreen(0);
     matrix.setTextColor(matrix.Color(color.r, color.g, color.b));
-    matrix.setCursor(x, 1);
+    matrix.setCursor(x, (SIZE - 8 * TEXT_SIZE) / 2);   // centered: letters are 8 pixels tall per size step
     matrix.print(now.text);
     FastLED.show();
 
-    if (--x < -12 * (int)strlen(now.text)) {   // scrolled all the way out
+    if (--x < -6 * TEXT_SIZE * (int)strlen(now.text)) {   // scrolled all the way out
       x = SIZE;
       if (loud) passes++;
     }

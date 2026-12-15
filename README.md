@@ -72,7 +72,7 @@ No panel? Skip this; the ticker is off by default and the LED pin isn't used.
 
 | Panel wire | Connect to |
 |---|---|
-| DIN (the input end, not DOUT) | Grove **white** (G1) |
+| DIN (the input end, not DOUT) | Grove **yellow** (G1) |
 | GND | Grove **black** |
 | 5V | Grove **red**, or a separate 5V supply (see below) |
 

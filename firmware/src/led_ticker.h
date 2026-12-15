@@ -3,7 +3,7 @@
 #pragma once
 #include <Arduino.h>
 
-const int LED_PIN = 1;          // Grove white wire (G1). Not G2: the M5 library pulses G2 at startup.
+const int LED_PIN = 1;          // Grove yellow wire (G1). Not G2 (white): the M5 library pulses G2 at startup.
 const int LED_MAX_MA = 500;     // power limit for the panel; raise it only with a separate 5V supply
 
 const int LED_BRIGHTNESS_DEFAULT = 16;   // out of 255
