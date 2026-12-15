@@ -17,6 +17,7 @@
 #include "config.h"
 #include "led_ticker.h"
 #include "ascii_text.h"
+#include "sounds.h"
 
 // ---------- State ----------
 enum Screen { CHAT, BOARD, TICKER, SETTINGS, SCREEN_COUNT };
@@ -163,7 +164,7 @@ void pollMessages() {
   if (httpJson("GET", "/messages?since=" + idToString(lastId), "", out) != 200) return;
   JsonDocument doc;
   if (deserializeJson(doc, out)) return;
-  bool fromOthers = false;
+  bool fromOthers = false, buzzMe = false;
   for (JsonObject m : doc.as<JsonArray>()) {
     int64_t id = m["id"].as<int64_t>();
     String from = toAscii(m["from"].as<String>());   // emoji -> text, see ascii_text.cpp
@@ -171,6 +172,9 @@ void pollMessages() {
     String text = toAscii(m["text"].as<String>());
     // The first poll returns history: no beep or LED ticker for that.
     if (!mine && !firstPoll) { fromOthers = true; ledTickerMessage(from, text); }
+    // Someone said the secret phrase and the server picked this pager to make a noise.
+    const char* buzz = m["buzz"];
+    if (buzz && myName.equalsIgnoreCase(buzz) && !firstPoll) buzzMe = true;
     chat.push_back({from, text, mine});
     if (chat.size() > MAX_CHAT) chat.erase(chat.begin());
     if (id > lastId) lastId = id;
@@ -178,7 +182,8 @@ void pollMessages() {
     dirty = true;
   }
   firstPoll = false;
-  if (fromOthers) { beep(2800, 40); delay(60); beep(3400, 40); }
+  if (buzzMe) playRandomSound();
+  else if (fromOthers) { beep(2800, 40); delay(60); beep(3400, 40); }
 }
 
 // ---------- Drawing ----------

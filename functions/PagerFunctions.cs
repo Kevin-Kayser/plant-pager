@@ -1,12 +1,14 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
+using Microsoft.Extensions.Configuration;
 
 namespace PlantPager.Functions;
 
 // Routes live under /api (Functions default prefix).
 // AuthorizationLevel.Function = caller must send a function key in the x-functions-key header.
-public class PagerFunctions(PagerStore store)
+public class PagerFunctions(PagerStore store, IConfiguration config)
 {
     [Function("Health")]
     public IActionResult Health(
@@ -21,8 +23,32 @@ public class PagerFunctions(PagerStore store)
         if (body is null || string.IsNullOrWhiteSpace(body.From) || string.IsNullOrWhiteSpace(body.Text))
             return new BadRequestObjectResult("from and text are required");
 
-        var msg = await store.AddMessageAsync(body.From.Trim(), body.City?.Trim() ?? "", body.Text.Trim());
+        var from = body.From.Trim();
+        var text = body.Text.Trim();
+        var buzz = SaysSecretPhrase(text) ? await PickSomeoneElseAsync(from) : null;
+        var msg = await store.AddMessageAsync(from, body.City?.Trim() ?? "", text, buzz);
         return new OkObjectResult(msg);
+    }
+
+    // Easter egg: a message containing the secret phrase makes one random other pager play a sound.
+    // The phrase is the app setting "SecretPhrase", so it isn't in the code. Capitals, punctuation and
+    // extra spaces don't matter. No setting means no easter egg.
+    private bool SaysSecretPhrase(string text)
+    {
+        var phrase = Simplify(config["SecretPhrase"] ?? "");
+        return phrase.Length > 0 && $" {Simplify(text)} ".Contains($" {phrase} ");
+    }
+
+    // "Hello,  WORLD!" -> "hello world"
+    private static string Simplify(string s) =>
+        Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]+", " ").Trim();
+
+    // Anyone on the status board except the sender (every pager sets its status when it starts).
+    private async Task<string?> PickSomeoneElseAsync(string from)
+    {
+        var others = (await store.GetStatusesAsync())
+            .Where(s => !s.Name.Equals(from, StringComparison.OrdinalIgnoreCase)).ToList();
+        return others.Count == 0 ? null : others[Random.Shared.Next(others.Count)].Name;
     }
 
     [Function("GetMessages")]

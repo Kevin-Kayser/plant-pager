@@ -4,7 +4,8 @@ using Azure.Data.Tables;
 namespace PlantPager.Functions;
 
 public record NewMessage(string From, string? City, string Text);
-public record Message(long Id, string From, string City, string Text, DateTime Utc);
+// Buzz: name of the pager that should play a surprise sound for this message (null for most messages).
+public record Message(long Id, string From, string City, string Text, DateTime Utc, string? Buzz = null);
 public record StatusUpdate(string? City, string? Status);
 public record PersonStatus(string Name, string City, string Status, DateTime Utc);
 public record TickerItem(string Label, string Value);
@@ -46,7 +47,7 @@ public class PagerStore
 
     private static long IdFor(DateTimeOffset t) => t.ToUnixTimeMilliseconds() * 1000;
 
-    public async Task<Message> AddMessageAsync(string from, string city, string text)
+    public async Task<Message> AddMessageAsync(string from, string city, string text, string? buzz = null)
     {
         await EnsureTablesAsync();
         if (text.Length > MaxText) text = text[..MaxText];
@@ -59,8 +60,9 @@ public class PagerStore
             ["City"] = city,
             ["Text"] = text,
             ["Utc"] = now,
+            ["Buzz"] = buzz,
         });
-        return new Message(id, from, city, text, now);
+        return new Message(id, from, city, text, now, buzz);
     }
 
     /// <summary>since == 0 means "first poll": return recent history (last 24h).</summary>
@@ -78,7 +80,8 @@ public class PagerStore
                 e.GetString("From") ?? "",
                 e.GetString("City") ?? "",
                 e.GetString("Text") ?? "",
-                e.GetDateTime("Utc") ?? DateTime.UtcNow));
+                e.GetDateTime("Utc") ?? DateTime.UtcNow,
+                e.GetString("Buzz")));
             if (results.Count >= 500) break; // safety valve
         }
         // Rows come back in RowKey order; keep the newest `take`.
