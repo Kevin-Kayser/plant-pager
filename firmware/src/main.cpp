@@ -3,6 +3,7 @@
 // Enter    : send message (Chat)
 // 1/2/3/4  : set your status (Status board)
 // 1, - and + : LED ticker on/off and brightness (Settings)
+// M        : new-message beep on/off (Settings)
 // G0       : change name/city (only while the startup screen offers it)
 
 #include <M5Cardputer.h>
@@ -30,6 +31,7 @@ unsigned long lastPoll = 0, lastWifiTry = 0;
 unsigned long lastActive = 0;   // last key press or new message
 bool dirty = true;
 bool ledOn = false;        // LED ticker settings, saved in flash
+bool messageBeep = true;   // beep when a message arrives (the secret-phrase sound plays either way)
 int ledBrightness = LED_BRIGHTNESS_DEFAULT;
 
 struct Line { String who; String text; bool mine; };
@@ -183,7 +185,7 @@ void pollMessages() {
   }
   firstPoll = false;
   if (buzzMe) playRandomSound();
-  else if (fromOthers) { beep(2800, 40); delay(60); beep(3400, 40); }
+  else if (fromOthers && messageBeep) { beep(2800, 40); delay(60); beep(3400, 40); }
 }
 
 // ---------- Drawing ----------
@@ -253,6 +255,7 @@ void drawSettings() {
   drawHeader("Settings");
   D.setCursor(4, 26); D.printf("1    LED ticker: %s", ledOn ? "on" : "off");
   D.setCursor(4, 42); D.printf("- +  LED brightness: %d", ledBrightness);
+  D.setCursor(4, 58); D.printf("M    Message beep: %s", messageBeep ? "on" : "off");
 }
 
 void draw() {
@@ -268,6 +271,11 @@ void draw() {
 
 // ---------- Settings ----------
 void changeSetting(char key) {
+  if (key == 'm' || key == 'M') {
+    messageBeep = !messageBeep;
+    prefs.putBool("msgBeep", messageBeep);
+    return;
+  }
   if (key == '1') ledOn = !ledOn;
   else if (key == '-' || key == '_') ledBrightness = max(ledBrightness - 4, LED_BRIGHTNESS_MIN);
   else if (key == '=' || key == '+') ledBrightness = min(ledBrightness + 4, LED_BRIGHTNESS_MAX);
@@ -295,6 +303,7 @@ void setup() {
   if (myCity.isEmpty()) { myCity = prompt("Your city:"); prefs.putString("city", myCity); }
 
   ledOn = prefs.getBool("ledOn", false);
+  messageBeep = prefs.getBool("msgBeep", true);
   ledBrightness = prefs.getInt("ledBright", LED_BRIGHTNESS_DEFAULT);
   ledTickerSet(ledOn, ledBrightness);
 
