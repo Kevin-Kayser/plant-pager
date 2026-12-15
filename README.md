@@ -36,6 +36,8 @@ func start                  # or: dotnet run
 1. Create a Function App on the **Flex Consumption** plan, runtime **.NET 11 (isolated)**.
    (Linux Consumption doesn't support .NET 10+.)
 2. Add app setting `PagerTables` = connection string of a storage account (can be the same one the app uses).
+   Optional: app setting `SecretPhrase` turns on an easter egg. A message containing it makes one random
+   other pager play a surprise sound (`firmware/src/sounds.cpp`). It lives in a setting, not the code, so it stays a secret.
 3. Publish: `func azure functionapp publish <app-name>` (or VS / GitHub Actions).
 4. Copy the **default host key** (Function App → App keys) into the firmware's `config.h`.
 
