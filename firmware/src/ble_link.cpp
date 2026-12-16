@@ -44,7 +44,8 @@ void bleStart(const String& name) {
   server.advertiseOnDisconnect(true);
 
   BLEService service = server.createService(SERVICE_ID);
-  toApp = service.createCharacteristic(TO_APP_ID, BLEProperty::Indicate, BLEPermission::ReadAuthenticated);
+  // The library drops a characteristic that has a read permission but no Read property, so this one needs both.
+  toApp = service.createCharacteristic(TO_APP_ID, BLEProperty::Read | BLEProperty::Indicate, BLEPermission::ReadAuthenticated);
   BLECharacteristic fromApp = service.createCharacteristic(FROM_APP_ID, BLEProperty::Write, BLEPermission::WriteAuthenticated);
   fromApp.onWrite([](BLECharacteristic& chr, const BLEConnInfo& conn) {
     if (!conn.isAuthenticated()) return;
